@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Corazón Matemático Animado</title>
+    <!-- Incluyendo una fuente agradable (Inter) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        /* Estilos generales */
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #111; /* Fondo negro */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: 'Inter', sans-serif;
+        }
+
+        /* Contenedor principal para centrar todo */
+        .container {
+            position: relative;
+            width: 95vw;
+            height: 95vh;
+            max-width: 1000px;
+            max-height: 800px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background-color: #1c1c1c; /* Fondo del contenedor oscuro */
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        /* El canvas donde se dibujará */
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Título que cambia dinámicamente */
+        #title {
+            position: absolute;
+            top: 15px; /* Más arriba */
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #fff; /* Texto blanco */
+            text-shadow: 0 0 8px rgba(0, 0, 0, 1); /* Borde/sombra negro */
+            transition: color 0.5s ease;
+        }
+
+        /* Mensaje final que aparece */
+        #finalMessage {
+            position: absolute;
+            font-size: 3rem;
+            font-weight: bold;
+            color: #3498db; /* Azul brillante */
+            text-shadow: 0 0 5px #fff, 0 0 10px #3498db; /* Efecto de brillo */
+            opacity: 0;
+            transform: scale(0.8);
+            transition: opacity 1s ease, transform 1s ease;
+            pointer-events: none; /* Para no interferir con el canvas */
+            font-family: 'Cursive', sans-serif;
+        }
+
+        /* Estilo para cuando el mensaje es visible */
+        #finalMessage.visible {
+            opacity: 1;
+            transform: scale(1);
+        }
+        
+        /* Contenedor para la información (frase cursi) */
+        .info-box {
+            position: absolute;
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        #equationBox {
+            top: auto;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: rgba(0, 0, 0, 0.3);
+            color: #ccc;
+            font-style: italic;
+        }
+        #domainBox {
+           display: none; /* Ocultar la caja del dominio */
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1 id="title">Dibujando el corazón... 0.0% completado</h1>
+        <canvas id="heartCanvas"></canvas>
+        <div id="finalMessage">Para ti, Dess</div>
+        <div id="equationBox" class="info-box">
+            Hay sentimientos que solo las matemáticas pueden dibujar.
+        </div>
+        <div id="domainBox" class="info-box">
+            Dominio: x ∈ [-e, e] ≈ [-2.72, 2.72]
+        </div>
+    </div>
+
+    <script>
+        // --- LÓGICA DE JAVASCRIPT ---
+
+        const canvas = document.getElementById('heartCanvas');
+        const ctx = canvas.getContext('2d');
+        const container = document.querySelector('.container');
+        const titleElem = document.getElementById('title');
+        const finalMessageElem = document.getElementById('finalMessage');
+
+        let points = [];
+        let animationFrameId;
+        let animationIndex = 0;
+        let animationCompleted = false; // Flag para controlar el estado final
+
+        // La función matemática del corazón, traducida de Python
+        function heartFunction(x) {
+            if (Math.abs(x) > Math.E) {
+                return NaN; // Not a Number, para puntos fuera del dominio
+            }
+            const term1 = Math.sin(Math.pow(Math.PI, 3) * x);
+            const term2 = Math.sqrt((Math.pow(Math.E, 2) - Math.pow(x, 2)) / 2);
+            const term3 = Math.sqrt(Math.abs(x));
+            return term1 * term2 + term3;
+        }
+
+        // Genera todos los puntos de la curva
+        function generatePoints() {
+            points = [];
+            const numPoints = 1500;
+            for (let i = 0; i < numPoints; i++) {
+                const x = -Math.E + (2 * Math.E * i) / (numPoints - 1);
+                const y = heartFunction(x);
+                if (!isNaN(y)) {
+                    points.push({ x, y });
+                }
+            }
+        }
+
+        // Dibuja la escena en el canvas
+        function draw() {
+            const dpr = window.devicePixelRatio || 1;
+            const rect = container.getBoundingClientRect();
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.scale(dpr, dpr);
+            
+            const width = rect.width;
+            const height = rect.height;
+
+            // Limpia el canvas
+            ctx.clearRect(0, 0, width, height);
+            
+            // Calcula límites y escala para centrar el dibujo
+            const xMax = Math.E;
+            const yMax = Math.max(...points.map(p => p.y));
+            const yMin = Math.min(...points.map(p => p.y));
+
+            const margin = 0.15;
+            const scaleX = width / (2 * xMax * (1 + margin));
+            const scaleY = height / ((yMax - yMin) * (1 + margin));
+            const scale = Math.min(scaleX, scaleY);
+            
+            // Centra el dibujo
+            const offsetX = width / 2;
+            const offsetY = height / 2 + (yMax + yMin) / 2 * scale;
+
+            // Dibuja la cuadrícula y los ejes
+            drawGridAndAxes(offsetX, offsetY, scale, width, height, xMax, yMin, yMax);
+
+            // Dibuja la porción del corazón según el progreso
+            const pointsToShow = points.slice(0, animationIndex);
+            
+            if (pointsToShow.length > 0) {
+                // Dibuja la línea del corazón
+                ctx.beginPath();
+                ctx.strokeStyle = 'red';
+                ctx.lineWidth = 3;
+                
+                const firstPoint = pointsToShow[0];
+                ctx.moveTo(offsetX + firstPoint.x * scale, offsetY - firstPoint.y * scale);
+                
+                pointsToShow.forEach(p => {
+                    ctx.lineTo(offsetX + p.x * scale, offsetY - p.y * scale);
+                });
+                ctx.stroke();
+
+                // Dibuja el punto que avanza, solo si la animación no ha terminado
+                if (!animationCompleted) {
+                    const lastPoint = pointsToShow[pointsToShow.length - 1];
+                    ctx.beginPath();
+                    ctx.fillStyle = 'red';
+                    ctx.arc(offsetX + lastPoint.x * scale, offsetY - lastPoint.y * scale, 5, 0, 2 * Math.PI);
+                    ctx.fill();
+                }
+            }
+        }
+
+        function drawGridAndAxes(offsetX, offsetY, scale, width, height, xMax, yMin, yMax) {
+            ctx.strokeStyle = '#444'; // Cuadrícula más oscura
+            ctx.lineWidth = 0.5;
+
+            // Eje X
+            ctx.beginPath();
+            ctx.moveTo(0, offsetY);
+            ctx.lineTo(width, offsetY);
+            ctx.stroke();
+            // Eje Y
+            ctx.beginPath();
+            ctx.moveTo(offsetX, 0);
+            ctx.lineTo(offsetX, height);
+            ctx.stroke();
+        }
+
+        // Bucle de animación
+        function animate() {
+            if (animationIndex >= points.length) {
+                // Animación completada
+                animationCompleted = true;
+                titleElem.textContent = '¡Corazón Completado! 💖';
+                titleElem.style.color = '#ff80ab'; // Color rosa para el final
+                finalMessageElem.classList.add('visible');
+                
+                // Ocultar el punto rojo al final haciendo un último redibujo
+                draw(); 
+
+                cancelAnimationFrame(animationFrameId);
+                return;
+            }
+
+            draw();
+
+            // Actualiza el título con el progreso
+            const percentage = (animationIndex / points.length) * 100;
+            titleElem.textContent = `Dibujando el corazón... ${percentage.toFixed(1)}% completado`;
+
+            // Avanza la animación
+            animationIndex += 5; // Aumentamos 5 puntos por frame para que sea más rápido
+            animationFrameId = requestAnimationFrame(animate);
+        }
+
+        // Función de inicialización
+        function setup() {
+            if (animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+            }
+            animationIndex = 0;
+            animationCompleted = false; // Reiniciar el flag
+            generatePoints();
+            animate();
+        }
+
+        // Iniciar al cargar y al cambiar tamaño de la ventana
+        window.addEventListener('resize', setup);
+        setup();
+    </script>
+</body>
+</html>
